@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>CS 424 Lab 9 - Merry Go Round</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="resources/OrbitControls.js"></script>
+<script src="resources/horse.js"></script>
+
+<script>
+
+"use strict";
+
+let canvas, renderer, scene, camera;
+let controls;
+
+let animating = false;
+let frameNumber = 0;
+
+let carousel;
+let horses = [];
+
+/* ---------------- RENDER ---------------- */
+
+function render() {
+    renderer.render(scene, camera);
+}
+
+/* ---------------- SCENA ---------------- */
+
+function createWorld() {
+
+    renderer.setClearColor(0x000000);
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(
+        30,
+        canvas.width / canvas.height,
+        0.1,
+        100
+    );
+    camera.position.set(20, 15, -60);
+camera.lookAt(0, 2, 0);
+
+    let light = new THREE.DirectionalLight(0xffffff, 1);
+    light.position.set(5, 10, 7);
+    scene.add(light);
+
+    let ambient = new THREE.AmbientLight(0x404040);
+    scene.add(ambient);
+
+    scene.add(camera);
+
+    /* ===== KARUZELA ===== */
+    carousel = new THREE.Group();
+    scene.add(carousel);
+
+    /* ===== PODSTAWA (wielokąt) ===== */
+    let base = new THREE.Mesh(
+        new THREE.CylinderGeometry(10, 10, 1, 8),
+        new THREE.MeshPhongMaterial({ color: 0x8B5A2B })
+    );
+    base.position.y = -1;
+    carousel.add(base);
+
+    /* ===== PLATFORMA ===== */
+    let platform = new THREE.Mesh(
+        new THREE.CylinderGeometry(9, 9, 0.5, 32),
+        new THREE.MeshPhongMaterial({ color: 0x3366aa })
+    );
+    carousel.add(platform);
+
+    /* ===== DACH ===== */
+    let roof = new THREE.Mesh(
+        new THREE.ConeGeometry(10, 4, 32),
+        new THREE.MeshPhongMaterial({ color: 0xaa3333 })
+    );
+    roof.position.y = 6;
+    carousel.add(roof);
+
+    /* ===== KONIE ===== */
+
+    let count = 8;
+    let radius = 6;
+
+    for (let i = 0; i < count; i++) {
+
+        let angle = (i / count) * Math.PI * 2;
+
+        // KLUCZ: horse.js daje globalny obiekt Horse lub createHorse
+
+        let horse;
+
+        if (typeof createHorse === "function") {
+            horse = createHorse();
+        }
+        else if (typeof Horse !== "undefined") {
+            horse = Horse.clone ? Horse.clone() : new Horse();
+        }
+        else {
+            // fallback (gdyby horse.js się nie załadował)
+            horse = new THREE.Mesh(
+                new THREE.BoxGeometry(1, 2, 0.5),
+                new THREE.MeshPhongMaterial({ color: 0xffff00 })
+            );
+        }
+
+        horse.position.set(
+            radius * Math.cos(angle),
+            1,
+            radius * Math.sin(angle)
+        );
+
+        horse.rotation.y = -angle;
+
+        carousel.add(horse);
+        horses.push(horse);
+    }
+}
+
+/* ---------------- ANIMACJA ---------------- */
+
+function updateForFrame() {
+
+    // obrót karuzeli
+    carousel.rotation.y += 0.01;
+
+    // ruch góra-dół koni
+    for (let i = 0; i < horses.length; i++) {
+        horses[i].position.y = 1 + Math.sin(frameNumber * 0.05 + i) * 0.5;
+    }
+}
+
+/* ---------------- ORBIT CONTROLS ---------------- */
+
+function installOrbitControls() {
+
+    controls = new THREE.OrbitControls(camera, canvas);
+    controls.enablePan = false;
+    controls.enableZoom = false;
+
+    function move() {
+        controls.update();
+        if (!animating) render();
+    }
+
+    canvas.addEventListener("mousemove", move);
+}
+
+/* ---------------- ANIMATION LOOP ---------------- */
+
+function doFrame() {
+
+    if (animating) {
+        frameNumber++;
+        updateForFrame();
+        render();
+        requestAnimationFrame(doFrame);
+    }
+}
+
+function doAnimateCheckbox() {
+
+    animating = document.getElementById("animateCheckbox").checked;
+
+    if (animating) {
+        requestAnimationFrame(doFrame);
+    }
+}
+
+/* ---------------- INIT ---------------- */
+
+function init() {
+
+    canvas = document.getElementById("glcanvas");
+
+    renderer = new THREE.WebGLRenderer({
+        canvas: canvas,
+        antialias: true
+    });
+
+    document.getElementById("animateCheckbox").checked = false;
+    document.getElementById("animateCheckbox").onchange = doAnimateCheckbox;
+
+    createWorld();
+    installOrbitControls();
+    render();
+}
+
+</script>
+</head>
+
+<body onload="init()">
+
+<h2>Three.js Lab 9 - Merry Go Round</h2>
+
+<p>
+<label>
+<input type="checkbox" id="animateCheckbox"><b>Animate</b>
+</label>
+</p>
+
+<canvas id="glcanvas" width="1200" height="600"
+        style="border:1px solid black"></canvas>
+
+</body>
+</html>
